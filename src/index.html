@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <script 
+    src='https://unpkg.com/react@18/umd/react.development.js'></script> 
+    <script src='https://unpkg.com/react-dom@18/umd/react-dom.development.js'></script> 
+    <script src='https://unpkg.com/@babel/standalone/babel.min.js'></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // Component con: Form tìm kiếm (sẽ làm ở bước sau)
+        function SearchForm({ onChangeValue }) {
+            return (
+                <input
+                type="text"
+                placeholder="Tìm theo name, username"
+                onChange={(e) => onChangeValue(e.target.value)}
+                />
+            );
+        }
+
+        function AddUser({ onAdd }) {
+            const [adding, setAdding] = React.useState(false);
+            const [user, setUser] = React.useState({
+                name: "", username: "", email: "",
+                address: { street: "", suite: "", city: "" },
+            });
+
+            const handleChange = (e) => {
+                const { id, value } = e.target;
+                if (["street", "suite", "city"].includes(id)) {
+                setUser({ ...user, address: { ...user.address, [id]: value } });
+                } else {
+                setUser({ ...user, [id]: value });
+                }
+            };
+
+            const handleAdd = () => {
+                if (user.name === "" || user.username === "") {
+                alert("Vui lòng nhập Name và Username!");
+                return;
+                }
+                onAdd(user); // Gửi dữ liệu user lên App
+                setAdding(false); // Ẩn form đi
+            };
+
+            if (!adding) {
+                return <button onClick={() => setAdding(true)}>Thêm người dùng mới</button>;
+            }
+
+            return (
+                <div>
+                <h4>Thêm người dùng</h4>
+                <input id="name" placeholder="Name" onChange={handleChange} /><br/>
+                <input id="username" placeholder="Username" onChange={handleChange} /><br/>
+                <input id="email" placeholder="Email" onChange={handleChange} /><br/>
+                <input id="city" placeholder="City" onChange={handleChange} /><br/>
+                <button onClick={handleAdd}>Lưu</button>
+                <button onClick={() => setAdding(false)}>Hủy</button>
+                </div>
+            );
+        }
+
+        // Component con: Bảng kết quả (sẽ làm ở bước sau)
+        function ResultTable({ keyword, user, onAdded}) { // Nhận keyword từ App
+            const [users, setUsers] = React.useState([]);
+            const [editing, setEditing] = React.useState(null);
+
+            // useEffect sẽ chạy 1 lần sau khi component render lần đầu
+            // để lấy dữ liệu từ API
+            React.useEffect(() => {
+                fetch("https://jsonplaceholder.typicode.com/users")
+                .then(res => res.json())
+                .then(data => {
+                    setUsers(data); // Lưu dữ liệu vào state
+                });
+            }, []); // Dấu [] rỗng nghĩa là chỉ chạy 1 lần
+
+                // Thêm useEffect này để lắng nghe người dùng mới
+            React.useEffect(() => {
+                if (user) {
+                    // Thêm người dùng mới vào đầu danh sách
+                    setUsers((prev) => [{ ...user, id: prev.length + 1 }, ...prev]);
+                    onAdded(); // Báo cho App là đã thêm xong
+                }
+            }, [user]); // useEffect này sẽ chạy mỗi khi prop 'user' thay đổi
+
+
+            //Xóa user
+              const removeUser = (id) => {
+                setUsers((prev) => prev.filter((u) => u.id !== id));
+            };
+
+            // Sửa user
+            const editUser = (user) => {
+                // Sao chép sâu để không làm thay đổi dữ liệu gốc
+                setEditing({ ...user, address: { ...user.address } });
+            };
+
+            const handleEditChange = (field, value) => {
+                setEditing(prev => ({...prev, [field]: value}));
+            };
+
+
+            //Lưu user sau khi sửa
+            const saveUser = () => {
+                setUsers(prev => prev.map(u => u.id === editing.id ? editing : u));
+                setEditing(null); // Thoát khỏi chế độ edit
+            };
+
+
+            // Lọc danh sách người dùng dựa trên keyword
+            const filteredUsers = users.filter(
+                (u) =>
+                u.name.toLowerCase().includes(keyword.toLowerCase()) ||
+                u.username.toLowerCase().includes(keyword.toLowerCase())
+            );
+            
+            // Nếu đang ở chế độ sửa
+             if (editing) {
+                return (
+                    <div>
+                        <h4>Sửa thông tin: {editing.name}</h4>
+                        <input value={editing.name} onChange={(e) => handleEditChange('name', e.target.value)} /><br/>
+                        <input value={editing.username} onChange={(e) => handleEditChange('username', e.target.value)} /><br/>
+                        <input value={editing.email} onChange={(e) => handleEditChange('email', e.target.value)} /><br/>
+                        <button onClick={saveUser}>Lưu thay đổi</button>
+                        <button onClick={() => setEditing(null)}>Hủy</button>
+                    </div>
+                )
+            }
+
+            return (
+                <table>
+                <thead>
+                    <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>City</th>
+                    <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {filteredUsers.map((user) => (
+                    <tr key={user.id}>
+                        <td>{user.id}</td>
+                        <td>{user.name}</td>
+                        <td>{user.username}</td>
+                        <td>{user.email}</td>
+                        <td>{user.address.city}</td>
+                        <td>
+                        <button onClick={() => editUser(user)}>Sửa</button>
+                        <button onClick={() => removeUser(user.id)}>Xóa</button>
+                        </td>
+                    </tr>
+                    ))}
+                </tbody>
+                </table>
+            );
+        }
+
+        function App() { 
+            const [kw, setKeyword] = React.useState(""); 
+            const [newUser, setNewUser] = React.useState(null); 
+            return ( 
+            <div> 
+            <SearchForm onChangeValue={setKeyword} /> 
+            <AddUser onAdd={setNewUser} /> 
+            <ResultTable 
+                keyword={kw} 
+                user={newUser}
+                onAdded={() => setNewUser(null)} 
+            /> 
+            </div> 
+            );
+        } 
+        const root = ReactDOM.createRoot(document.getElementById('root')); 
+        root.render(<App />);
+    </script>
+</body>
+</html>
